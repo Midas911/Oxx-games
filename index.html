@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oxx Games — The Blackout</title>
+<meta name="description" content="A free 3D browser horror game by Oxx Games. Find three fuses and escape the abandoned facility.">
+<style>
+:root{--red:#ff3b4e;--ink:#080a0f;--panel:rgba(10,13,20,.88);--muted:#aeb6c5}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050609;color:#f4f6fb;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif}
+canvas{display:block}#game{position:fixed;inset:0}
+#vignette{pointer-events:none;position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.64) 100%);z-index:2}
+#hud{position:fixed;inset:0;z-index:3;pointer-events:none;display:none}
+.brand{position:absolute;top:18px;left:20px;font-weight:900;letter-spacing:.18em;font-size:13px;color:#fff}.brand span{color:var(--red)}
+#objective{position:absolute;top:18px;right:20px;background:rgba(8,10,15,.68);border:1px solid #303746;padding:10px 14px;border-radius:9px;font-size:12px;color:#dce2ee}
+#counter{font-weight:800;color:#ff5968;margin-left:8px}
+#hint{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);background:rgba(8,10,15,.78);border:1px solid #414957;padding:10px 16px;border-radius:8px;font-size:13px;color:#fff;opacity:0;transition:opacity .2s}
+#crosshair{position:absolute;left:50%;top:50%;width:5px;height:5px;background:#fff;border-radius:50%;box-shadow:0 0 8px #fff;transform:translate(-50%,-50%)}
+#staminaWrap{position:absolute;bottom:22px;left:20px;width:160px;color:#cbd3df;font-size:10px;letter-spacing:.15em}
+#staminaBar{height:5px;background:#333;margin-top:6px;border-radius:8px;overflow:hidden}#staminaFill{height:100%;width:100%;background:#dce5f2}
+#overlay{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(120deg,rgba(3,4,8,.96),rgba(12,15,24,.91)),radial-gradient(circle at 70% 25%,#263040,transparent 42%)}
+.card{width:min(540px,100%);border:1px solid #333d4d;background:linear-gradient(145deg,rgba(19,23,33,.97),rgba(7,9,14,.98));padding:clamp(24px,5vw,42px);border-radius:18px;box-shadow:0 25px 100px #000}
+.eyebrow{font-size:11px;letter-spacing:.3em;color:var(--red);font-weight:900}.title{font-size:clamp(42px,9vw,72px);line-height:.9;letter-spacing:-.06em;margin:14px 0 16px;font-weight:1000}.title em{font-style:normal;color:var(--red)}
+.subtitle{color:#bac3d1;line-height:1.6;font-size:14px;max-width:430px}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:22px 0;color:#cbd2dd;font-size:12px}.controls div{padding:9px 10px;background:#111722;border:1px solid #273140;border-radius:7px}.key{display:inline-block;border:1px solid #687487;border-bottom-width:3px;padding:2px 6px;border-radius:4px;color:#fff;font-weight:800;margin-right:5px}
+button{border:0;background:var(--red);color:#fff;padding:14px 20px;border-radius:8px;font-weight:900;letter-spacing:.08em;cursor:pointer;width:100%;font-size:13px;transition:transform .15s,background .15s}button:hover{background:#ff5968;transform:translateY(-1px)}
+.small{font-size:11px;color:#7f8999;margin-top:14px;line-height:1.5}
+#toast{position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:4;background:rgba(130,17,29,.92);border:1px solid #ff5968;padding:11px 18px;border-radius:7px;font-size:12px;font-weight:800;opacity:0;transition:opacity .2s;pointer-events:none}
+#mobile{display:none;position:fixed;z-index:4;bottom:22px;right:18px;gap:8px;pointer-events:auto}
+#mobile button{width:58px;height:58px;border-radius:50%;padding:0;background:#182130cc;border:1px solid #738096}
+@media(max-width:700px){#mobile{display:flex}.controls{grid-template-columns:1fr 1fr}.brand{top:12px;left:12px}#objective{top:42px;right:10px}.card{padding:24px}}
+</style>
+</head>
+<body>
+<div id="game"></div><div id="vignette"></div>
+<div id="hud">
+ <div class="brand">OXX <span>GAMES</span></div>
+ <div id="objective">FUSES <span id="counter">0 / 3</span></div>
+ <div id="crosshair"></div>
+ <div id="hint">Press E to interact</div>
+ <div id="staminaWrap">STAMINA<div id="staminaBar"><div id="staminaFill"></div></div></div>
+</div>
+<div id="toast"></div>
+<div id="mobile"><button id="lookBtn" aria-label="Look">LOOK</button><button id="runBtn" aria-label="Run">RUN</button></div>
+<div id="overlay"><div class="card">
+ <div class="eyebrow">AN OXX GAMES ORIGINAL</div>
+ <div class="title">THE<br><em>BLACKOUT</em></div>
+ <p class="subtitle">The facility lost power. Three backup fuses are scattered through the dark. Find them, restore the exit, and get out before something finds you.</p>
+ <div class="controls">
+  <div><span class="key">W A S D</span> Move</div><div><span class="key">MOUSE</span> Look around</div>
+  <div><span class="key">SHIFT</span> Sprint</div><div><span class="key">E</span> Collect / use</div>
+  <div><span class="key">F</span> Flashlight</div><div><span class="key">ESC</span> Pause</div>
+ </div>
+ <button id="start">ENTER THE FACILITY</button>
+ <div class="small">Atmospheric horror • No gore • Best with headphones. Desktop controls recommended.</div>
+</div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const root=document.getElementById('game'), overlay=document.getElementById('overlay'), hud=document.getElementById('hud');
+const hint=document.getElementById('hint'), counter=document.getElementById('counter'), toast=document.getElementById('toast');
+let scene,camera,renderer,clock,flash,monster,door,started=false,ended=false,won=false,keys=0,stamina=100,flashOn=true;
+let yaw=0,pitch=0,velocity=new THREE.Vector3(),move=new THREE.Vector3(),toastTimer=0;
+const held={}; const fuses=[]; const walls=[]; const colliders=[];
+const mat=(c,r=.9,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const wallMat=mat(0x30343a), floorMat=mat(0x1b2028), trimMat=mat(0x555b62), redMat=mat(0x8d1f2b), metalMat=mat(0x66717d,.45,.7);
+function box(w,h,d,material,x,y,z,collide=true){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);scene.add(mesh);if(collide)colliders.push({x,z,w,d});return mesh;}
+function pointLight(color,intensity,dist,x,y,z){const l=new THREE.PointLight(color,intensity,dist);l.position.set(x,y,z);scene.add(l);return l;}
+function build(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x080b10);scene.fog=new THREE.FogExp2(0x080b10,.045);
+ camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,80);camera.position.set(0,1.65,8);
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0x8d9db6,0x17131a,.38));
+ // Long cross-shaped facility
+ box(28,.3,28,floorMat,0,-.18,0,false);
+ // perimeter walls
+ box(28,4,.5,wallMat,0,2,-14);box(28,4,.5,wallMat,0,2,14);
+ box(.5,4,28,wallMat,-14,2,0);box(.5,4,28,wallMat,14,2,0);
+ // corridor partitions with openings
+ box(10,3.6,.45,wallMat,-9,1.8,-4);box(10,3.6,.45,wallMat,9,1.8,-4);
+ box(.45,3.6,7,wallMat,-4,1.8,1);box(.45,3.6,7,wallMat,4,1.8,1);
+ // ceiling beams
+ for(let z=-12;z<=12;z+=4) box(27,.18,.22,trimMat,0,3.8,z,false);
+ // industrial lamps
+ for(const [x,z] of [[0,10],[-9,2],[9,2],[0,-9],[-9,-10],[9,-10]]){
+   const lamp=box(1.3,.12,.35,mat(0x6c7783,.4,.4),x,3.55,z,false);
+   const l=pointLight(0x9bb7d7,1.0,8,x,3.15,z);l.position.y=3.15;
+ }
+ // crates and machinery
+ for(const [x,z] of [[-9,8],[9,8],[-10,-8],[10,-8],[0,-11]]){box(1.4,1.3,1.4,mat(0x34302b),x,.65,z);box(1.45,.12,1.45,trimMat,x,1.34,z,false);}
+ // warning stripes near exit
+ for(let i=0;i<7;i++) box(.22,.02,1.6,mat(0xb88b32),-2.4+i*.8,.01,-12.4,false);
+ // exit door and red frame
+ door=box(3.4,3.2,.25,mat(0x252b34),0,1.6,-13.65,false);
+ box(3.8,.18,.3,redMat,0,3.25,-13.55,false);box(.18,3.2,.3,redMat,-1.8,1.6,-13.55,false);box(.18,3.2,.3,redMat,1.8,1.6,-13.55,false);
+ pointLight(0xff253d,1.8,6,0,2.8,-12.4);
+ // pipes on walls
+ for(let z=-11;z<13;z+=4){const p=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,3,8),metalMat);p.rotation.z=Math.PI/2;p.position.set(-13.65,2,z);scene.add(p);}
+ // fuse pickups
+ const positions=[[-10,0,1],[10,0,-7],[0,0,-10]];
+ positions.forEach((p,i)=>{const g=new THREE.Group();const core=new THREE.Mesh(new THREE.BoxGeometry(.32,.65,.22),mat(0xffc94d,.3,.4));core.position.y=.42;g.add(core);const glow=new THREE.PointLight(0xffa52b,1.5,3);glow.position.y=.5;g.add(glow);g.position.set(...p);scene.add(g);fuses.push({group:g,taken:false});});
+ // monster: dark tall silhouette with glowing eyes
+ monster=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.43,1.05,4,8),mat(0x050609,1));body.position.y=1.05;monster.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),mat(0x020304));head.position.y=1.95;monster.add(head);
+ for(const x of [-.13,.13]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.045,8,8),new THREE.MeshBasicMaterial({color:0xff263d}));eye.position.set(x,2,.28);monster.add(eye);}
+ monster.position.set(10,0,-11);scene.add(monster);
+ // flashlight
+ flash=new THREE.SpotLight(0xdceaff,3,22,Math.PI/7,.45,1.2);camera.add(flash);flash.position.set(0,0,0);flash.target.position.set(0,0,-1);camera.add(flash.target);scene.add(camera);
+ clock=new THREE.Clock();
+}
+function showToast(t){toast.textContent=t;toast.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.style.opacity=0,1700);}
+function start(){started=true;overlay.style.display='none';hud.style.display='block';renderer.domElement.requestPointerLock?.();clock.start();}
+document.getElementById('start').onclick=start;
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&started&&!ended){overlay.style.display='flex';document.querySelector('.eyebrow').textContent='PAUSED';document.querySelector('.title').innerHTML='STAY<br><em>QUIET</em>';document.querySelector('.subtitle').textContent='The facility is still waiting. Resume when you are ready.';document.getElementById('start').textContent='RESUME';}});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.35,Math.min(1.35,pitch));}});
+document.addEventListener('keydown',e=>{held[e.code]=true;if(e.code==='KeyF'&&started){flashOn=!flashOn;flash.visible=flashOn;}if(e.code==='KeyE'&&started)interact();});
+document.addEventListener('keyup',e=>held[e.code]=false);
+function interact(){
+ let nearest=null,dist=2.5;
+ for(const f of fuses){if(!f.taken){const d=f.group.position.distanceTo(camera.position);if(d<dist){dist=d;nearest=f;}}}
+ if(nearest){nearest.taken=true;scene.remove(nearest.group);keys++;counter.textContent=keys+' / 3';showToast('BACKUP FUSE '+keys+'/3 ACQUIRED');return;}
+ if(camera.position.distanceTo(new THREE.Vector3(0,1.5,-12.5))<3){if(keys===3){win();}else showToast('EXIT LOCKED — FIND '+(3-keys)+' MORE FUSE(S)');}
+}
+function win(){won=true;ended=true;overlay.style.display='flex';hud.style.display='none';document.querySelector('.eyebrow').textContent='FACILITY RESTORED';document.querySelector('.title').innerHTML='YOU<br><em>ESCAPED</em>';document.querySelector('.subtitle').textContent='You restored the backup power and made it out. The Blackout is over… for now.';document.getElementById('start').textContent='PLAY AGAIN';document.getElementById('start').onclick=()=>location.reload();}
+function lose(){ended=true;overlay.style.display='flex';hud.style.display='none';document.querySelector('.eyebrow').textContent='SIGNAL LOST';document.querySelector('.title').innerHTML='IT FOUND<br><em>YOU</em>';document.querySelector('.subtitle').textContent='The facility went quiet. Try again, move carefully, and use your flashlight.';document.getElementById('start').textContent='TRY AGAIN';document.getElementById('start').onclick=()=>location.reload();}
+function blocked(x,z){for(const c of colliders){if(Math.abs(x-c.x)<c.w/2+.38&&Math.abs(z-c.z)<c.d/2+.38)return true;}return Math.abs(x)>13||Math.abs(z)>13;}
+function animate(){
+ requestAnimationFrame(animate);if(!renderer)return;
+ const dt=Math.min(clock.getDelta()||.016,.04);
+ if(started&&!ended&&document.pointerLockElement){
+  camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
+  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  move.set(0,0,0);if(held.KeyW||held.ArrowUp)move.add(forward);if(held.KeyS||held.ArrowDown)move.sub(forward);if(held.KeyD||held.ArrowRight)move.add(right);if(held.KeyA||held.ArrowLeft)move.sub(right);if(move.length()>0)move.normalize();
+  const sprint=(held.ShiftLeft||held.ShiftRight)&&stamina>1&&move.length()>0;const speed=sprint?6.4:3.5;
+  if(sprint)stamina=Math.max(0,stamina-35*dt);else stamina=Math.min(100,stamina+22*dt);
+  document.getElementById('staminaFill').style.width=stamina+'%';
+  const nx=camera.position.x+move.x*speed*dt,nz=camera.position.z+move.z*speed*dt;
+  if(!blocked(nx,camera.position.z))camera.position.x=nx;if(!blocked(camera.position.x,nz))camera.position.z=nz;
+  // enemy follows after a short grace period
+  const target=new THREE.Vector3(camera.position.x,0,camera.position.z),to=target.clone().sub(monster.position);const d=to.length();
+  if(d>1.7){to.normalize();monster.position.addScaledVector(to,dt*(d<7?1.85:1.05));monster.lookAt(camera.position.x,1,camera.position.z);}
+  else lose();
+  const nearFuse=fuses.some(f=>!f.taken&&f.group.position.distanceTo(camera.position)<2.4);
+  const nearExit=camera.position.distanceTo(new THREE.Vector3(0,1.5,-12.5))<3;
+  hint.style.opacity=(nearFuse||nearExit)?1:0;hint.textContent=nearFuse?'Press E to collect fuse':(keys===3?'Press E to unlock exit':'Find all 3 fuses');
+  fuses.forEach(f=>{if(!f.taken)f.group.rotation.y+=dt*.8;});
+  // flicker lights
+  if(Math.random()<.025)scene.fog.density=.04+Math.random()*.012;
+ }
+ renderer.render(scene,camera);
+}
+build();animate();
+addEventListener('resize',()=>{if(!camera)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script>
+</body></html>
